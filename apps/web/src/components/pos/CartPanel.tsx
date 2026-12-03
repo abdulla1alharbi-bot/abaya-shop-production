@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { printInvoiceById } from "@/lib/printInvoiceById";
+import { autoSizeLine } from "@/lib/tailoringNotes";
 import { SHOP_COPIES_DEFAULT } from "@/lib/printInvoice";
 import { ShopCopiesStepper } from "@/components/invoices/ShopCopiesStepper";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -242,7 +243,7 @@ export function CartPanel() {
           if (last.sizeMode === "STANDARD") {
             const abayaLabel = tailoringLineDisplayLabel(last, abayaCatalog);
             await api.post(`/customers/${posCustomerId}/measurements`, {
-              notes: `\u0645\u0642\u0627\u0633 \u0642\u064a\u0627\u0633\u064a: ${last.standardSize} \u2014 ${abayaLabel}`,
+              notes: autoSizeLine(last.standardSize, abayaLabel),
             });
           } else {
             await api.post(`/customers/${posCustomerId}/measurements`, {

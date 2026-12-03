@@ -1,3 +1,5 @@
+import { sellerNotes } from "./tailoringNotes";
+
 /**
  * Generates a printable UAE VAT tax invoice in a new browser window and opens
  * the browser's native print dialog. Everything printed is in English, at the
@@ -216,6 +218,8 @@ const W = {
   cashCustomer: "Cash customer",
   mobile: "Mobile",
   job: "Job",
+  jobs: "Jobs",
+  pieces: "Pieces",
   pieceDue: "Piece delivery",
   fabric: "Fabric",
   color: "Colour",
@@ -278,21 +282,58 @@ function abayaSketch(m: Measurements): string {
   </div>`;
 }
 
-function jobSheetHtml(job: JobOrder, deliveryDate: string | null): string {
+/** Everything printed for a piece except its job number. */
+function jobBodyHtml(job: JobOrder, deliveryDate: string | null): string {
   const m = parseMeasurements(job.measurements);
   const fabric = [m.fabricRollCode, m.fabricName, m.fabricColor].filter(Boolean).join(" · ");
   const ownDue = job.dueDate && job.dueDate !== deliveryDate ? job.dueDate : null;
+  const notes = sellerNotes(job.notes);
   return `
-    <div class="job">
-      <div class="row b"><span>${W.job}</span><span class="num">#${job.jobNo}</span></div>
       ${job.productStyle ? `<div class="job-style">${esc(englishOnly(job.productStyle))}</div>` : ""}
       ${ownDue ? `<div class="row"><span>${W.pieceDue}</span><span class="num">${formatDateTime(ownDue)}</span></div>` : ""}
       ${fabric ? `<div class="row"><span>${W.fabric}</span><span>${esc(fabric)}</span></div>` : ""}
       ${m.colorNote ? `<div class="row"><span>${W.color}</span><span>${esc(m.colorNote)}</span></div>` : ""}
       ${m.sizeType === "STANDARD" && m.standardSize ? `<div class="row b"><span>${W.readySize}</span><span>${esc(m.standardSize)}</span></div>` : ""}
-      ${job.notes ? `<div class="job-notes">${esc(job.notes)}</div>` : ""}
-      ${abayaSketch(m)}
-    </div>`;
+      ${notes ? `<div class="job-notes">${esc(notes)}</div>` : ""}
+      ${abayaSketch(m)}`;
+}
+
+/** "#3367, #3370 – #3386" */
+function jobNumbers(nos: number[]): string {
+  const sorted = [...nos].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let end = i;
+    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end] + 1) end++;
+    out.push(end > i ? `#${sorted[i]} – #${sorted[end]}` : `#${sorted[i]}`);
+    i = end + 1;
+  }
+  return out.join(", ");
+}
+
+/**
+ * Pieces that would print exactly the same share one sketch, with their count
+ * and job numbers. A 20-piece order once came out 2.7m long and the counter
+ * printer stopped partway.
+ */
+function jobSheetsHtml(jobs: JobOrder[], deliveryDate: string | null): string {
+  const groups = new Map<string, number[]>();
+  for (const job of jobs) {
+    const body = jobBodyHtml(job, deliveryDate);
+    const nos = groups.get(body);
+    if (nos) nos.push(job.jobNo);
+    else groups.set(body, [job.jobNo]);
+  }
+  return [...groups]
+    .map(
+      ([body, nos]) => `
+    <div class="job">
+      <div class="row b"><span>${nos.length > 1 ? W.jobs : W.job}</span><span class="num">${jobNumbers(nos)}</span></div>
+      ${nos.length > 1 ? `<div class="row qty"><span>${W.pieces}</span><span class="num">× ${nos.length}</span></div>` : ""}
+      ${body}
+    </div>`,
+    )
+    .join('<hr class="solid" />');
 }
 
 /** Shop copies per print: the seller picks 0–5 at the print button, default 1. */
@@ -332,7 +373,7 @@ function shopCopyHtml(inv: InvoiceData, jobs: JobOrder[], shopName: string, copy
   ${inv.customer?.mobile ? `<div class="row"><span>${W.mobile}</span><span class="num">${esc(inv.customer.mobile)}</span></div>` : ""}
   ${inv.notes ? `<div class="job-notes">${esc(inv.notes)}</div>` : ""}
   <hr />
-  ${jobs.map((j) => jobSheetHtml(j, delivery)).join('<hr class="solid" />')}
+  ${jobSheetsHtml(jobs, delivery)}
   <hr class="solid" />
   <div class="notes-title">${W.workNotes}</div>
   <div class="write-line"></div><div class="write-line"></div><div class="write-line"></div><div class="write-line"></div>
@@ -356,6 +397,7 @@ const SHOP_COPY_CSS = `
     .shop-copy hr.solid { border-top: 2px solid #000; margin: 8px 0; }
     .shop-copy .row { display: flex; justify-content: space-between; gap: 6px; }
     .shop-copy .row.due { font-size: 14px; font-weight: 900; }
+    .shop-copy .row.qty { font-size: 16px; font-weight: 900; }
     .shop-copy .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
     .shop-copy .job-style { font-weight: 800; font-size: 13px; margin: 2px 0; word-break: break-word; }
     .shop-copy .job { break-inside: avoid; page-break-inside: avoid; }
@@ -365,7 +407,7 @@ const SHOP_COPY_CSS = `
     .shop-copy .sketch .lbl.stack { margin-top: -4.6mm; }
     .shop-copy .sketch .v { font-size: 15px; font-weight: 900; }
     .shop-copy .notes-title { font-weight: 800; font-size: 11px; margin-top: 4px; }
-    .shop-copy .job-notes { margin-top: 3px; padding: 3px 4px; border: 1px solid #000; font-size: 12px; font-weight: 700; word-break: break-word; }
+    .shop-copy .job-notes { white-space: pre-line; margin-top: 3px; padding: 3px 4px; border: 1px solid #000; font-size: 12px; font-weight: 700; word-break: break-word; }
     .shop-copy .write-line { height: 7mm; border-bottom: 1px dotted #000; }
     @media screen { .shop-copy { margin-top: 10mm; border-top: 3px double #999; } }
 `;

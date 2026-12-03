@@ -1,5 +1,6 @@
 import { resolveAbayaType, needsCustomText } from "@/lib/abayaTailoringCatalog";
 import type { AbayaCatalogType } from "@/lib/abayaTailoringCatalog";
+import { autoSizeLine, sellerNotes } from "@/lib/tailoringNotes";
 import type { TailoringDraft } from "@/types/posCart";
 
 function num(s: string): number | undefined {
@@ -27,8 +28,9 @@ export function tailoringDraftToMeasurementBody(
 ) {
   if (draft.sizeMode === "STANDARD") {
     const abayaLabel = abayaLabelFromDraft(draft, catalog);
-    const line = `مقاس قياسي: ${draft.standardSize} — ${abayaLabel}`;
-    const notes = draft.itemNotes.trim() ? `${line} — ${draft.itemNotes.trim()}` : line;
+    const line = autoSizeLine(draft.standardSize, abayaLabel);
+    const own = sellerNotes(draft.itemNotes);
+    const notes = own ? `${line}\n${own}` : line;
     return { notes };
   }
 

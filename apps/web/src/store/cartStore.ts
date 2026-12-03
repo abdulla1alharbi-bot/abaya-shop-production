@@ -1,3 +1,4 @@
+import { sellerNotes } from "@/lib/tailoringNotes";
 import { create } from "zustand";
 import i18n from "@/i18n";
 import type {
@@ -99,7 +100,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   applyPosMeasurementHint: (hint) => {
     set((state) => {
       const hasBody = hintHasNumericBody(hint);
-      const notesFromHint = hint.notes?.trim();
+      const notesFromHint = sellerNotes(hint.notes);
       return {
         latestProfileMeasurementId: hint.measurementId,
         tailoringDraft: {
