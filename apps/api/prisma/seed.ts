@@ -79,17 +79,14 @@ async function main(): Promise<void> {
     await seedDemoUser("worker", "Workshop Worker", "WORKER", "+971500000002", passwordHash);
   }
 
-  const branch = await prisma.branch.upsert({
-    where: { id: "seed-main-branch" },
-    update: {},
-    create: {
-      id: "seed-main-branch",
-      name: "Main Shop",
-      address: "Dubai, UAE",
-      phone: "+971400000000",
-      isDefault: true,
-    },
-  });
+  // Reuse the shop's real branch. Only an empty database gets a new one, and it
+  // starts with no phone or address: those print on every tax invoice, so a
+  // made-up value must never reach a real receipt. The owner fills them in on
+  // the Settings page.
+  const branch =
+    (await prisma.branch.findFirst({ where: { isDefault: true }, orderBy: { createdAt: "desc" } })) ??
+    (await prisma.branch.findFirst({ orderBy: { createdAt: "desc" } })) ??
+    (await prisma.branch.create({ data: { name: "Main Shop", isDefault: true } }));
 
   const seedFabricRoll = await prisma.fabricRoll.upsert({
     where: { rollCode: "R-000001" },

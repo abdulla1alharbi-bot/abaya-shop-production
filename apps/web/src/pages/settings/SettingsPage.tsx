@@ -28,6 +28,16 @@ export function SettingsPage() {
     },
   });
 
+  // The branch every invoice prints: its phone and address sit under the shop name.
+  const { data: branches } = useQuery({
+    queryKey: ["branches"],
+    queryFn: async () => {
+      const res = await api.get<{ success: boolean; data: Branch[] }>("/branches");
+      return res.data.data;
+    },
+  });
+  const shopBranch = branches?.find((b) => b.isDefault) ?? branches?.[0];
+
   const save = useMutation({
     mutationFn: async (form: FormData) => {
       const aedToFilsStr = (field: string) => {
@@ -48,9 +58,16 @@ export function SettingsPage() {
         default_embroidery_wage_fils: aedToFilsStr("default_embroidery_aed"),
         default_finishing_wage_fils: aedToFilsStr("default_finishing_aed"),
       });
+      if (shopBranch) {
+        await api.patch(`/branches/${shopBranch.id}`, {
+          phone: String(form.get("shop_phone") ?? "").trim(),
+          address: String(form.get("shop_address") ?? "").trim(),
+        });
+      }
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["branches"] });
     },
   });
 
@@ -110,8 +127,35 @@ export function SettingsPage() {
         </div>
         <div className="grid gap-2">
           <Label htmlFor="vat_number">{t("settings.vatNumber")}</Label>
-          <Input id="vat_number" name="vat_number" defaultValue={data.vat_number ?? ""} />
+          <Input id="vat_number" name="vat_number" dir="ltr" defaultValue={data.vat_number ?? ""} />
         </div>
+        {shopBranch ? (
+          <>
+            <div className="grid gap-2">
+              <Label htmlFor="shop_phone">{t("settings.shopPhone")}</Label>
+              <Input
+                key={`phone-${shopBranch.id}`}
+                id="shop_phone"
+                name="shop_phone"
+                dir="ltr"
+                inputMode="tel"
+                maxLength={80}
+                defaultValue={shopBranch.phone ?? ""}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="shop_address">{t("settings.shopAddress")}</Label>
+              <Input
+                key={`address-${shopBranch.id}`}
+                id="shop_address"
+                name="shop_address"
+                maxLength={500}
+                defaultValue={shopBranch.address ?? ""}
+              />
+              <p className="text-xs text-muted-foreground">{t("settings.shopContactHint")}</p>
+            </div>
+          </>
+        ) : null}
         <div className="grid gap-2">
           <Label htmlFor="currency">{t("settings.currency")}</Label>
           <Input id="currency" name="currency" defaultValue={data.currency ?? "AED"} />
